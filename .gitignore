@@ -48,3 +48,7 @@ yarn.lock
 .agent/
 .cursor/
 .history/
+
+# Service Worker / PWA generated files
+/public/sw.js
+/public/sw.js.map

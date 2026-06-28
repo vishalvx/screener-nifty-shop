@@ -2,6 +2,8 @@
 
 ScreenerX is a high-performance Progressive Web App (PWA) built with Next.js 14, Tailwind CSS, and Shadcn UI, designed for strategy screening and position tracking in Indian equity markets.
 
+I kept this nifty shop screener private for a long time, and now I am making it public.
+
 It natively implements the NIFTYSMALLCAP50 SMA20 Pullback trading strategy.
 
 ---
@@ -77,6 +79,11 @@ Send a request to the administrative sync endpoint:
 *   **Header**: `x-admin-secret: <YOUR_ADMIN_SECRET>`
 
 This downloads the official Groww instruments list, filters for active NSE CASH segment listings, and populates the `StockInstrument` collection.
+
+> [!NOTE]
+> **Technical Seeding Details & Gotchas**:
+> 1. **URL Suffix Normalization**: Groww web URLs require company name slugs to end in `-ltd` (e.g. `reliance-industries-ltd`). The seeder automatically strips other legal entity suffixes (`limited`, `limited-date`, etc.) and normalizes all generated stock URLs to end with `-ltd`.
+> 2. **Database Concurrency Throttling**: Since the CSV file contains over 4,000 active cash instruments, the seeder uses a throttled batch size of `15` parallel upserts. This prevents connection exhaustion and request timeouts when using shared database tiers (such as MongoDB Atlas Free Tier).
 
 ### 6. Run the Application
 ```bash
