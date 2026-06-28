@@ -1,0 +1,113 @@
+// Prisma schema for ScreenerX
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  email         String    @unique
+  name          String?
+  password      String
+  initialCapital Float    @default(50000)
+  currentBalance Float    @default(50000)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  positions     Position[]
+  trades        Trade[]
+  screeners     Screener[]
+}
+
+model Position {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId          String   @db.ObjectId
+  symbol          String
+  stockName       String
+  lotNumber       Int      // 1, 2, or 3
+  entryPrice      Float
+  quantity        Int
+  targetPrice     Float?   // Target price for exit
+  entryDate       DateTime @default(now())
+  averageCost     Float    // Current average cost for this position
+  currentPrice    Float    // Latest price (updated periodically)
+  unrealizedPnL   Float    // Current P&L
+  unrealizedPnLPct Float   // Current P&L percentage
+  screenerType    String   // e.g., "NIFTYSMALLCAP50"
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId, symbol])
+  @@index([userId, isActive])
+}
+
+model Trade {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId        String   @db.ObjectId
+  symbol        String
+  stockName     String
+  tradeType     String   // "FRESH_BUY", "AVERAGE_BUY", "SELL"
+  lotNumber     Int?     // Which lot was this (for sells)
+  price         Float
+  quantity      Int
+  amount        Float
+  tradeDate     DateTime @default(now())
+  realizedPnL   Float?   // Only for sells
+  realizedPnLPct Float?  // Only for sells
+  screenerType  String   // e.g., "NIFTYSMALLCAP50"
+  notes         String?
+  createdAt     DateTime @default(now())
+  
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId, tradeDate])
+  @@index([userId, symbol])
+}
+
+model Screener {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId            String   @db.ObjectId
+  name              String   // e.g., "NIFTYSMALLCAP50"
+  isActive          Boolean  @default(true)
+  initialCapital    Float
+  positionSizeDivisor Int    // e.g., 10
+  maxLotsPerStock   Int      // e.g., 3
+  freshBuyAllowed   Boolean  @default(true)
+  averageBuyAllowed Boolean  @default(true)
+  averageTriggerPct Float    // e.g., 3.0 (means -3%)
+  exitTargetPct     Float    // e.g., 6.0 (means +6%)
+  maxBuysPerDay     Int      @default(1)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, name])
+  @@index([userId, isActive])
+}
+
+/// Stock instrument master — index-scoped broker deep-link store
+model StockInstrument {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  /// NSE exchange symbol, e.g. "RELIANCE"
+  symbol      String   @unique
+  /// Indices this stock belongs to, e.g. ["NIFTY50", "NIFTYSMALLCAP50"]
+  indices     String[]
+  /// Groww internal slug, e.g. "reliance-industries-ltd"
+  growwSlug   String?
+  /// Groww deep-link URL
+  growwUrl    String?
+  /// Zerodha slug (future)
+  zerodhaSlug String?
+  /// Zerodha URL (future)
+  zerodhaUrl  String?
+  updatedAt   DateTime @updatedAt
+}
