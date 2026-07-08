@@ -20,21 +20,21 @@ export async function fetchNSEIndexStocks(universe: string): Promise<Stock[]> {
   const normalizedUniverse = universe.toUpperCase();
 
   let indexKey: ScreenerType = SCREENER_TYPES.NIFTYSMALLCAP50;
-  if (normalizedUniverse === "NIFTY50" || normalizedUniverse === "NIFTY_50") {
+  if (normalizedUniverse.includes("NIFTY50")) {
     indexKey = SCREENER_TYPES.NIFTY50;
   } else if (
-    normalizedUniverse === "MIDCAP50" ||
-    normalizedUniverse === "NIFTYMIDCAP50"
+    normalizedUniverse.includes("MIDCAP50") ||
+    normalizedUniverse.includes("NIFTYMIDCAP50")
   ) {
     indexKey = SCREENER_TYPES.NIFTYMIDCAP50;
   } else if (
-    normalizedUniverse === "MIDCAP150" ||
-    normalizedUniverse === "NIFTYMIDCAP150"
+    normalizedUniverse.includes("MIDCAP150") ||
+    normalizedUniverse.includes("NIFTYMIDCAP150")
   ) {
     indexKey = SCREENER_TYPES.NIFTYMIDCAP150;
   } else if (
-    normalizedUniverse === "SMALLCAP50" ||
-    normalizedUniverse === "NIFTYSMALLCAP50"
+    normalizedUniverse.includes("SMALLCAP50") ||
+    normalizedUniverse.includes("NIFTYSMALLCAP50")
   ) {
     indexKey = SCREENER_TYPES.NIFTYSMALLCAP50;
   }

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { NIFTYSMALLCAP50_RULES } from "@/utils/constants";
+import { SCREENER_RULES } from "@/utils/constants";
 import { ExitCandidate, Position } from "@/types";
 
 export async function GET(request: NextRequest) {
@@ -43,9 +43,14 @@ export async function GET(request: NextRequest) {
     // Check each position for exit criteria
     for (const position of positions) {
       const gainPct = position.unrealizedPnLPct;
+      const rules = SCREENER_RULES[position.screenerType] || SCREENER_RULES.NIFTYSMALLCAP50;
 
-      // Exit target is +6% per lot
-      if (gainPct >= NIFTYSMALLCAP50_RULES.exitTargetPct) {
+      // If targetPrice is set in database, use it. Otherwise, use exitTargetPct rules
+      const isTargetHit = position.targetPrice 
+        ? position.currentPrice >= position.targetPrice 
+        : gainPct >= rules.exitTargetPct;
+
+      if (isTargetHit) {
         exitCandidates.push({
           position: {
             ...position,
@@ -53,9 +58,9 @@ export async function GET(request: NextRequest) {
           },
           gainPct,
           potentialProfit: position.unrealizedPnL,
-          reason: `Target hit! +${gainPct.toFixed(2)}% (Target: +${
-            NIFTYSMALLCAP50_RULES.exitTargetPct
-          }%)`,
+          reason: position.targetPrice
+            ? `Target price ₹${position.targetPrice.toFixed(2)} hit! Current: ₹${position.currentPrice.toFixed(2)}`
+            : `Target hit! +${gainPct.toFixed(2)}% (Target: +${rules.exitTargetPct}%)`,
         });
       }
     }
@@ -73,10 +78,13 @@ export async function GET(request: NextRequest) {
       }),
     );
 
+    const currentScreenerType = screener || "NIFTYSMALLCAP50";
+    const currentRules = SCREENER_RULES[currentScreenerType] || SCREENER_RULES.NIFTYSMALLCAP50;
+
     return NextResponse.json({
       exitCandidates,
       allPositions,
-      targetPct: NIFTYSMALLCAP50_RULES.exitTargetPct,
+      targetPct: currentRules.exitTargetPct,
     });
   } catch (error) {
     console.error("Error fetching exit candidates:", error);

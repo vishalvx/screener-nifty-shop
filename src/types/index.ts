@@ -19,6 +19,12 @@ export interface StockWithSMA extends Stock {
   sma20: number;
   diffFromSMA: number; // Percentage difference from SMA20
   diffFromSMAPct: number; // Same as diffFromSMA, for clarity
+  prevHigh?: number;
+  prevLow?: number;
+  prevClose?: number;
+  pivotS1?: number;
+  pivotDistance?: number;
+  pivotStatus?: string;
 }
 
 export interface Position {
@@ -88,6 +94,11 @@ export interface EntryCandidate extends Stock {
   totalShares?: number;
   /** Groww deep-link URL, e.g. https://groww.in/stocks/reliance-industries-ltd */
   growwMapUrl?: string;
+  prevHigh?: number;
+  prevLow?: number;
+  prevClose?: number;
+  pivotS1?: number;
+  pivotDistance?: number;
 }
 
 export interface ExitCandidate {

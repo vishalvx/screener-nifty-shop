@@ -51,6 +51,15 @@ export default function DashboardPage() {
     SCREENER_TYPES.NIFTYSMALLCAP50
   );
   const [activeTab, setActiveTab] = useState("stockList");
+
+  // Load from Local Storage on mount
+  useEffect(() => {
+    const saved = localStorage.getItem("screenerx-default-screener");
+    if (saved && (Object.values(SCREENER_TYPES) as string[]).includes(saved)) {
+      setSelectedScreener(saved);
+    }
+  }, []);
+
   const [refreshLivePrices, setRefreshLivePrices] = useState(false);
   const [dialogState, setDialogState] = useState<DialogState>({
     isOpen: false,
@@ -234,7 +243,10 @@ export default function DashboardPage() {
         <div className="mb-4 sm:mb-6">
           <ScreenerSelect
             value={selectedScreener}
-            onChange={setSelectedScreener}
+            onChange={(val) => {
+              setSelectedScreener(val);
+              localStorage.setItem("screenerx-default-screener", val);
+            }}
           />
         </div>
 
@@ -272,6 +284,7 @@ export default function DashboardPage() {
           <TabsContent value="stockList" className="space-y-4 mt-4">
             <StockListTab
               stocks={stockList}
+              selectedScreener={selectedScreener}
               isLoading={stockListQuery.isLoading}
               isError={stockListQuery.isError}
               isRefetching={stockListQuery.isRefetching}

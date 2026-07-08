@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { SCREENER_RULES } from "@/utils/constants";
 
 export async function GET(_request: NextRequest) {
   try {
@@ -110,6 +111,22 @@ export async function POST(request: NextRequest) {
         screenerType,
       },
     });
+
+    // For V-Pivot strategies, sync the target price across all active lots of this stock
+    const rules = SCREENER_RULES[screenerType] || SCREENER_RULES.NIFTYSMALLCAP50;
+    if (rules.isVPivot && targetPrice) {
+      await prisma.position.updateMany({
+        where: {
+          userId,
+          symbol,
+          screenerType,
+          isActive: true,
+        },
+        data: {
+          targetPrice: targetPrice,
+        },
+      });
+    }
 
     // Record trade
     await prisma.trade.create({

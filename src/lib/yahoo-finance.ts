@@ -56,20 +56,7 @@ async function fetchBulkChart(symbols: string[]): Promise<any> {
   });
 }
 
-/**
- * Calculate SMA (Simple Moving Average) from historical prices
- * Expects prices in newest-first order
- */
-function calculateSMA20(closes: number[]): number | null {
-  if (closes.length < 20) {
-    return null;
-  }
 
-  // Take the 20 most recent closing prices
-  const recent = closes.slice(0, 20);
-  const sum = recent.reduce((acc, price) => acc + price, 0);
-  return sum / 20;
-}
 
 /**
  * Process a single symbol's chart data
@@ -77,41 +64,64 @@ function calculateSMA20(closes: number[]): number | null {
 function processChartResult(
   chart: any,
   originalSymbol: string
-): { symbol: string; price: number; sma20: number } | null {
+): {
+  symbol: string;
+  price: number;
+  sma20: number;
+  prevHigh?: number;
+  prevLow?: number;
+  prevClose?: number;
+} | null {
   try {
     if (!chart || !chart.indicators?.quote?.[0]?.close) {
       console.warn(`No data available for ${originalSymbol}`);
       return null;
     }
 
-    // Extract closing prices and filter out null values
-    const closes = chart.indicators.quote[0].close.filter(
-      (v: any) => v != null
-    );
+    const quotes = chart.indicators.quote[0];
+    const closes = quotes.close || [];
+    const highs = quotes.high || [];
+    const lows = quotes.low || [];
+    const timestamps = chart.timestamp || [];
 
-    if (closes.length === 0) {
-      console.warn(`No closing prices for ${originalSymbol}`);
+    // Filter out null closes to align data
+    const validBars: { close: number; high: number; low: number; timestamp: number }[] = [];
+    for (let i = 0; i < closes.length; i++) {
+      if (closes[i] != null && highs[i] != null && lows[i] != null) {
+        validBars.push({
+          close: closes[i],
+          high: highs[i],
+          low: lows[i],
+          timestamp: timestamps[i] || 0,
+        });
+      }
+    }
+
+    if (validBars.length < 20) {
+      console.warn(`Insufficient data for ${originalSymbol} (need at least 20 bars, got ${validBars.length})`);
       return null;
     }
 
-    // Yahoo returns data in chronological order (oldest first), so we reverse it
-    const reversedCloses = [...closes].reverse();
+    const reversedBars = [...validBars].reverse();
+    const currentPrice = reversedBars[0].close;
 
-    // Latest close is the current price
-    const currentPrice = reversedCloses[0];
+    // Calculate SMA20 (using the 20 most recent closes)
+    const recentCloses = reversedBars.slice(0, 20).map(b => b.close);
+    const sum = recentCloses.reduce((acc, val) => acc + val, 0);
+    const sma20 = sum / 20;
 
-    // Calculate SMA20
-    const sma20 = calculateSMA20(reversedCloses);
-
-    if (sma20 === null) {
-      console.warn(`Insufficient data for SMA20: ${originalSymbol}`);
-      return null;
-    }
+    // Previous day is at index 1 in the reversed array
+    const prevHigh = reversedBars[1].high;
+    const prevLow = reversedBars[1].low;
+    const prevClose = reversedBars[1].close;
 
     return {
       symbol: originalSymbol,
       price: currentPrice,
-      sma20: sma20,
+      sma20,
+      prevHigh,
+      prevLow,
+      prevClose,
     };
   } catch (error) {
     console.error(`Error processing chart data for ${originalSymbol}:`, error);
@@ -125,7 +135,14 @@ function processChartResult(
  */
 async function fetchSingleStockWithSMA20(
   symbol: string
-): Promise<{ symbol: string; price: number; sma20: number } | null> {
+): Promise<{
+  symbol: string;
+  price: number;
+  sma20: number;
+  prevHigh?: number;
+  prevLow?: number;
+  prevClose?: number;
+} | null> {
   try {
     const data = await fetchBulkChart([symbol]);
 
@@ -147,8 +164,8 @@ async function fetchSingleStockWithSMA20(
  */
 export async function fetchMultipleStocksWithSMA20(
   symbols: string[]
-): Promise<Map<string, { price: number; sma20: number }>> {
-  const results = new Map<string, { price: number; sma20: number }>();
+): Promise<Map<string, { price: number; sma20: number; prevHigh?: number; prevLow?: number; prevClose?: number }>> {
+  const results = new Map<string, { price: number; sma20: number; prevHigh?: number; prevLow?: number; prevClose?: number }>();
 
   if (symbols.length === 0) {
     return results;
@@ -176,6 +193,9 @@ export async function fetchMultipleStocksWithSMA20(
       results.set(symbols[index], {
         price: data.price,
         sma20: data.sma20,
+        prevHigh: data.prevHigh,
+        prevLow: data.prevLow,
+        prevClose: data.prevClose,
       });
     } else if (result.status === "rejected") {
       console.error(`Failed to fetch ${symbols[index]}:`, result.reason);
